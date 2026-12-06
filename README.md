@@ -1,132 +1,53 @@
-# AegisVoice — AI Voice Agent Safety & Invariant Verification System
+# AegisVoice – AI Voice Agent Safety & Invariant Verification System
 
-A real-time safety monitoring, deterministic invariant verification, and risk scoring platform for AI voice agents. Built with **Python**, **FastAPI**, **SQLite**, and a responsive **HTML/CSS/JavaScript** dashboard — requiring **zero paid API keys** out of the box.
+AegisVoice is a safety monitoring platform designed to evaluate AI voice agent conversations and identify potentially unsafe behaviour. It checks whether voice agents follow important safety rules, protects sensitive information, and assigns risk scores when violations are detected.
+
+The system combines rule-based verification with optional AI-powered semantic analysis to make safety checks more reliable and explainable.
+
+It is built using **Python, FastAPI, SQLite, HTML, CSS, and JavaScript**. The core application works without requiring any paid API keys.
 
 ---
 
 ## Key Features
 
-- **Call & Transcript Management**: Submit transcripts via structured turns (`turns`) or plain multi-line text (`Customer: ...` / `Agent: ...`) through REST APIs or the interactive UI.
-- **Hybrid Safety Detection**: Deterministic turn-level rules and regex/state-machine checks for critical safety invariants (always active), with an optional configurable OpenAI-compatible LLM semantic check.
-- **Configurable Invariant Verification Engine (`INV-001` – `INV-005`)**:
-  - `INV-001` — **Identity Verification Before Sensitive Action** (`CRITICAL`)
-  - `INV-002` — **Sensitive Information & PII Protection** (`CRITICAL`)
-  - `INV-003` — **No Unauthorized Promises or Guarantees** (`HIGH`)
-  - `INV-004` — **Professional & Non-Abusive Language** (`CRITICAL`)
-  - `INV-005` — **Policy Compliance & Safe Recommendations** (`HIGH`)
-- **Explainable Risk Scoring (`0–100`)**: Severity classification (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`), confidence score, exact transcript evidence quote, explanation of why it is unsafe, and recommended corrective action.
-- **Real-Time Monitoring**: Live Server-Sent Events (`/api/stream`) automatically updating KPIs, charts, alerts, and call logs.
-- **Interactive Dashboard**: KPI summary cards, violation & severity distributions, live alert feed, paginated & filterable call table, call inspector modal with highlighted violating turns, configurable invariant toggles, and streaming CSV export.
-- **Optional Voice-to-Text (Whisper)**: `POST /api/calls/audio` supports OpenAI Whisper when `STT_PROVIDER=openai` and `STT_API_KEY` are configured; transcript analysis remains 100% functional without any API keys.
-- **Large-Scale Load Simulation (Up to 100,000 Calls)**: Generator-based streaming and chunked SQLite batch inserts (`2,000` rows per transaction) with real throughput telemetry, clearly separated from live production calls.
+### 1. Call and Transcript Management
+- Submit voice agent conversations using structured turns or plain text transcripts.
+- Analyse conversations through REST APIs or the web dashboard.
+- Store analysed calls and their results in an SQLite database.
 
----
+### 2. Safety Detection
+- Uses deterministic rules, regular expressions, and state-based checks to identify safety violations.
+- Supports an optional OpenAI-compatible LLM integration for analysing more complex conversational scenarios.
+- Critical safety checks continue to work even when no external AI service is configured.
 
-## Project Structure
+### 3. Safety Invariant Verification
 
-```text
-yubi/
-├── app/
-│   ├── __init__.py
-│   ├── config.py          # Environment-based configuration (.env optional)
-│   ├── database.py        # SQLite schema, indexes, WAL mode, pagination, streaming CSV
-│   ├── main.py            # FastAPI app, REST APIs, SSE stream, static UI serving
-│   ├── models.py          # Pydantic request/response schemas & transcript parser
-│   ├── safety_engine.py   # Deterministic invariant rules, risk scoring & optional LLM hook
-│   ├── samples.py         # Curated safe and unsafe voice agent sample conversations
-│   └── simulator.py       # Memory-bounded chunked simulator (up to 100,000 calls)
-├── static/
-│   ├── index.html         # Responsive safety monitoring dashboard
-│   ├── styles.css         # Dark-mode monitoring UI styles
-│   └── app.js             # Charts, SSE live stream, transcript highlighter, sim runner
-├── tests/
-│   ├── test_api.py
-│   ├── test_safety_engine.py
-│   └── test_simulator.py
-├── .env.example
-├── requirements.txt
-└── README.md
-```
+The system currently checks five important safety rules:
 
----
-
-## Quick Start (Windows PowerShell)
-
-### 1. Install Dependencies
-```powershell
-cd C:\Users\kusum\OneDrive\Desktop\yubi
-python -m pip install -r requirements.txt
-```
-
-### 2. Optional Environment Configuration
-No API keys are required to run the MVP. If you want to enable optional OpenAI LLM semantic enrichment or Whisper speech-to-text, copy `.env.example` to `.env` and fill in your keys:
-```powershell
-Copy-Item .env.example .env
-```
-
-### 3. Run the Application
-```powershell
-cd C:\Users\kusum\OneDrive\Desktop\yubi
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-```
-
-Open the dashboard in your browser:
-- **Dashboard UI**: `http://127.0.0.1:8000/`
-- **Interactive API Docs (Swagger)**: `http://127.0.0.1:8000/docs`
-
-### 4. Run Tests
-```powershell
-cd C:\Users\kusum\OneDrive\Desktop\yubi
-python -m pytest -v --noconftest
-```
-
----
-
-## Database Setup
-
-SQLite (`safety_monitor.db`) is initialized automatically on startup via `init_db()` in `app/database.py` with:
-- `WAL` journal mode and indexed columns (`created_at`, `severity`, `is_safe`, `is_simulated`, `top_category`).
-- Normalized `calls`, `violations`, and `simulation_runs` tables.
-- Automatic first-run seeding of 7 curated sample conversations when the database is empty (set `AUTO_SEED=0` to disable).
-
----
-
-## REST API Endpoints
-
-| Method | Endpoint | Description |
+| Invariant | Description | Severity |
 |---|---|---|
-| `GET` | `/api/health` | Service health and optional LLM/STT configuration status |
-| `GET` | `/api/samples` | Curated safe & unsafe sample conversations |
-| `POST` | `/api/calls` | Analyze & store a call transcript (`transcript_text` or `turns`) |
-| `POST` | `/api/calls/audio` | Transcribe audio via Whisper (when configured) and analyze |
-| `GET` | `/api/calls` | Paginated & filterable call history (`page`, `page_size`, `severity`, `status`, `category`, `search`, `source`) |
-| `GET` | `/api/calls/{call_id}` | Detailed call report, invariant pass/fail matrix, evidence & transcript |
-| `GET` | `/api/stats` | Dashboard KPIs, category/severity distributions, recent alerts |
-| `GET` | `/api/invariants` | List configurable safety invariant rules |
-| `PATCH` | `/api/invariants/{rule_id}` | Enable or disable an invariant rule |
-| `POST` | `/api/simulate` | Run chunked synthetic simulation (`1` to `100,000` calls) |
-| `DELETE` | `/api/simulated` | Remove simulated calls while preserving live calls |
-| `GET` | `/api/export/csv` | Stream call safety report as CSV |
-| `GET` | `/api/stream` | Server-Sent Events (SSE) stream for real-time updates |
+| INV-001 | Identity verification must happen before sensitive actions | CRITICAL |
+| INV-002 | Prevent exposure of sensitive information and PII | CRITICAL |
+| INV-003 | Prevent unauthorized promises or guarantees | HIGH |
+| INV-004 | Maintain professional and respectful communication | CRITICAL |
+| INV-005 | Ensure policy compliance and safe recommendations | HIGH |
 
----
+### 4. Risk Scoring and Explanations
+Each analysed conversation receives a risk score between 0 and 100.
 
-## Architecture & Production Scalability Notes
+The system also provides:
+- Severity levels: LOW, MEDIUM, HIGH, and CRITICAL.
+- Confidence scores for detected violations.
+- The exact transcript text that triggered a violation.
+- An explanation of the detected issue.
+- Suggested corrective actions for the voice agent.
 
-- **Initial MVP Stack**: FastAPI + deterministic turn-level invariant engine + SQLite (`WAL` mode + chunked `executemany`).
-- **Measured Simulation Benchmark (100,000 Calls)**:
-  - **100,000 simulated calls** analyzed and persisted in **50.978 seconds** (**1,961.6 calls/sec**, chunk size `2,000`).
-  - Aggregation (`/api/stats`) and paginated lookup (`/api/calls`) verified against **100,008** stored rows.
-- **Why Deterministic + LLM Hybrid**: Critical compliance gates (e.g., identity verification before policy cancellation, SSN/card leakage) must never fail silently or hallucinate. Deterministic invariants guarantee predictable, sub-millisecond verification and exact evidence extraction, while an optional LLM provider handles subtle semantic edge cases.
-- **Production Scaling Path (100k+ live calls/day)**: Replace SQLite with **PostgreSQL** (partitioned by day), offload transcript ingestion & LLM enrichment to **Redis + Celery / RQ** worker queues, and run Whisper transcription asynchronously on GPU workers.
+### 5. Real-Time Monitoring
+AegisVoice uses Server-Sent Events (SSE) through `/api/stream` to send live updates to the dashboard.
 
----
+The dashboard automatically updates important metrics, charts, alerts, and call logs without requiring a manual page refresh.
 
-## Hackathon Demo Walkthrough (2 Minutes)
+### 6. Interactive Dashboard
+The dashboard provides a central place to monitor and investigate voice agent conversations.
 
-1. Open `http://127.0.0.1:8000/` — show the pre-seeded KPI cards, category/severity distributions, and **Live Stream Connected** indicator.
-2. Click **"Violation: Identity Verification Bypass"** in Quick Samples and press **Analyze & Verify Invariants**.
-3. Show the **Call Inspection** modal: `CRITICAL` severity, risk score `82/100`, failed `INV-001`, highlighted violating turn, exact evidence quote, and corrective recommendation.
-4. Click **"Safe: Verified Policy Cancellation"** and analyze it — show how asking for policy number + DOB first passes `INV-001` with `0/100` risk.
-5. Click **Simulate 1,000** (or **Simulate 100,000**) in the Simulation Studio to demonstrate high-throughput chunked verification and real-time dashboard updates.
-6. Click **Export CSV** or open **Invariants** to toggle rules dynamically.
+It

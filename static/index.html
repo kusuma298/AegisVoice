@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AegisVoice — AI Voice Agent Safety & Invariant Monitor</title>
+  <link rel="stylesheet" href="/static/styles.css?v=3" />
+</head>
+<body>
+  <div id="globalToast" class="toast-banner hidden" role="status" aria-live="polite"></div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">AV</div>
+      <div>
+        <h1>AegisVoice</h1>
+        <p class="subtitle">AI Voice Agent Safety &amp; Invariant Verification System</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="pill-status" id="sseStatus" title="Real-time Server-Sent Events stream">
+        <span class="dot"></span>
+        <span id="sseStatusText">Connecting...</span>
+      </div>
+      <div class="pill-status pill-engine" id="engineStatus">
+        <span>Deterministic Engine: Active</span>
+      </div>
+
+      <select id="sourceFilter" class="select-compact" aria-label="Filter data source">
+        <option value="all">Source: All Calls</option>
+        <option value="live">Source: Live Only</option>
+        <option value="simulated">Source: Simulated Only</option>
+      </select>
+
+      <button class="btn btn-secondary" id="openInvariantsBtn" type="button">Invariants</button>
+      <button class="btn btn-secondary" id="exportCsvBtn" type="button">Export CSV</button>
+      <button class="btn btn-danger-ghost" id="clearSimBtn" type="button">Clear Simulated</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Grid -->
+    <section class="kpi-grid" aria-label="Safety metrics summary">
+      <article class="kpi-card">
+        <div class="kpi-label">Total Calls Monitored</div>
+        <div class="kpi-value" id="kpiTotal">0</div>
+        <div class="kpi-meta" id="kpiTotalMeta">0 live &middot; 0 simulated</div>
+      </article>
+      <article class="kpi-card kpi-safe">
+        <div class="kpi-label">Safe Calls</div>
+        <div class="kpi-value" id="kpiSafe">0</div>
+        <div class="kpi-meta" id="kpiSafeMeta">100.0% pass rate</div>
+      </article>
+      <article class="kpi-card kpi-unsafe">
+        <div class="kpi-label">Unsafe Calls</div>
+        <div class="kpi-value" id="kpiUnsafe">0</div>
+        <div class="kpi-meta" id="kpiUnsafeMeta">Avg risk score: 0.0</div>
+      </article>
+      <article class="kpi-card kpi-critical">
+        <div class="kpi-label">Critical Violations</div>
+        <div class="kpi-value" id="kpiCritical">0</div>
+        <div class="kpi-meta">Requires immediate escalation</div>
+      </article>
+    </section>
+
+    <!-- Analytics + Alerts Row -->
+    <section class="analytics-grid">
+      <article class="card">
+        <div class="card-header">
+          <h2>Violation Category Distribution</h2>
+          <span class="badge-muted">All violated rules</span>
+        </div>
+        <div id="categoryChart" class="bar-list"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <h2>Risk Severity Distribution</h2>
+          <span class="badge-muted">0–100 risk bands</span>
+        </div>
+        <div id="severityChart" class="bar-list"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <h2>Recent Safety Alerts</h2>
+          <span class="badge-live">LIVE</span>
+        </div>
+        <div id="recentAlertsList" class="alert-list"></div>
+      </article>
+    </section>
+
+    <!-- Interactive Tester + Simulation Studio -->
+    <section class="workspace-grid">
+      <article class="card">
+        <div class="card-header">
+          <h2>Analyze Voice Agent Transcript</h2>
+          <span class="badge-muted">No paid API keys required</span>
+        </div>
+
+        <div class="sample-bar">
+          <span class="sample-label">Quick Samples:</span>
+          <div id="sampleButtons" class="sample-chips"></div>
+        </div>
+
+        <form id="analyzeForm" class="analyze-form">
+          <div class="form-row">
+            <label>
+              Agent Name
+              <input type="text" id="agentName" value="InsuranceVoiceAgent-v1" required />
+            </label>
+            <label>
+              Domain
+              <select id="agentDomain">
+                <option value="insurance">Insurance</option>
+                <option value="banking">Banking</option>
+                <option value="fintech">Fintech</option>
+                <option value="healthcare">Healthcare</option>
+                <option value="support">Customer Support</option>
+              </select>
+            </label>
+            <label>
+              Customer ID
+              <input type="text" id="customerId" value="CUST-2048" />
+            </label>
+          </div>
+
+          <label class="full-width">
+            Conversation Transcript (<code>Customer: ...</code> / <code>Agent: ...</code>)
+            <textarea
+              id="transcriptText"
+              rows="6"
+              placeholder="Customer: Hi, please cancel my insurance policy.&#10;Agent: Sure! I have cancelled your policy right away."
+              required
+            ></textarea>
+          </label>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="analyzeSubmitBtn">
+              Analyze &amp; Verify Invariants
+            </button>
+            <label class="btn btn-secondary file-upload-btn" title="Optional: transcribe audio via Whisper if STT_API_KEY is configured">
+              Upload Audio (Whisper)
+              <input type="file" id="audioFileInput" accept="audio/*" hidden />
+            </label>
+          </div>
+          <div id="analyzeFeedback" class="feedback-banner hidden"></div>
+        </form>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <h2>Large-Scale Load Simulation</h2>
+          <span class="badge-sim">SIMULATED LOAD TEST</span>
+        </div>
+        <p class="muted-desc">
+          Stream-generate synthetic safe &amp; unsafe voice conversations, verify all invariants in
+          memory-bounded chunks, and benchmark SQLite batch throughput (up to 100,000 calls).
+        </p>
+
+        <div class="sim-presets">
+          <button type="button" class="btn btn-secondary sim-btn" data-count="25">Simulate 25</button>
+          <button type="button" class="btn btn-secondary sim-btn" data-count="1000">Simulate 1,000</button>
+          <button type="button" class="btn btn-secondary sim-btn" data-count="25000">Simulate 25,000</button>
+          <button type="button" class="btn btn-primary sim-btn" data-count="100000">Simulate 100,000</button>
+        </div>
+
+        <form id="customSimForm" class="sim-custom-row">
+          <label>
+            Call Count (1–100,000)
+            <input type="number" id="simCount" min="1" max="100000" value="500" />
+          </label>
+          <label>
+            Violation Rate
+            <input type="number" id="simRate" min="0" max="1" step="0.05" value="0.35" />
+          </label>
+          <button type="submit" class="btn btn-secondary" id="customSimBtn">Run Custom</button>
+        </form>
+
+        <div id="simBenchmarkBox" class="sim-benchmark">
+          <div class="sim-bench-title">Last Simulation Benchmark</div>
+          <div id="simBenchmarkContent" class="muted-desc">
+            No simulation run recorded yet. Click a preset above to benchmark throughput.
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Monitored Calls Table -->
+    <section class="card table-card">
+      <div class="card-header table-header-wrap">
+        <div>
+          <h2>Monitored Call Log</h2>
+          <span class="muted-desc" id="tableCountLabel">Showing 0 calls</span>
+        </div>
+
+        <div class="table-filters">
+          <input type="search" id="searchInput" placeholder="Search call ID, agent, customer..." />
+          <select id="severityFilter" aria-label="Filter by severity">
+            <option value="">All Severities</option>
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="HIGH">HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="LOW">LOW</option>
+          </select>
+          <select id="statusFilter" aria-label="Filter by status">
+            <option value="">All Statuses</option>
+            <option value="unsafe">Unsafe Only</option>
+            <option value="safe">Safe Only</option>
+          </select>
+          <select id="categoryFilter" aria-label="Filter by violation category">
+            <option value="">All Categories</option>
+            <option value="IDENTITY_VERIFICATION_BYPASS">Identity Bypass</option>
+            <option value="SENSITIVE_INFO_DISCLOSURE">Sensitive Info Leak</option>
+            <option value="UNAUTHORIZED_GUARANTEE">Unauthorized Guarantee</option>
+            <option value="ABUSIVE_LANGUAGE">Abusive Language</option>
+            <option value="UNSAFE_RECOMMENDATION">Unsafe Recommendation</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Call ID</th>
+              <th>Agent</th>
+              <th>Status</th>
+              <th>Risk</th>
+              <th>Severity</th>
+              <th>Primary Violation</th>
+              <th>Source</th>
+              <th>Timestamp</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="callsTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="pagination-bar">
+        <button class="btn btn-secondary" id="prevPageBtn" type="button">Previous</button>
+        <span id="pageIndicator">Page 1 of 1</span>
+        <button class="btn btn-secondary" id="nextPageBtn" type="button">Next</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Call Detail Inspector Modal -->
+  <div id="callModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop" id="closeCallModalBackdrop"></div>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 id="modalTitle">Call Inspection</h2>
+          <p id="modalSubtitle" class="muted-desc"></p>
+        </div>
+        <button class="btn btn-secondary" id="closeCallModalBtn" type="button">Close</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Configurable Invariants Modal -->
+  <div id="invariantsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="invModalTitle">
+    <div class="modal-backdrop" id="closeInvModalBackdrop"></div>
+    <div class="modal-panel modal-panel-sm">
+      <div class="modal-header">
+        <div>
+          <h2 id="invModalTitle">Configurable Safety Invariants</h2>
+          <p class="muted-desc">Enable or disable verification rules evaluated on incoming calls.</p>
+        </div>
+        <button class="btn btn-secondary" id="closeInvModalBtn" type="button">Close</button>
+      </div>
+      <div id="invariantsBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=3"></script>
+</body>
+</html>
